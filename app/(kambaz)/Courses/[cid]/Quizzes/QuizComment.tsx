@@ -10,9 +10,17 @@ import type { Quiz, Question, QuizAttempt } from "./types";
 interface QuizCommentProps {
   quiz: Quiz;
 }
-
+interface RootState {
+  accountReducer: {
+    currentUser: {
+      _id: string;
+      role: string;
+      [key: string]: unknown;
+    } | null;
+  };
+}
 export default function QuizComment({ quiz }: QuizCommentProps) {
-  const currentUser = useSelector((state: any) => state.accountReducer.currentUser);
+  const currentUser = useSelector((state: RootState) => state.accountReducer.currentUser);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [latestAttempt, setLatestAttempt] = useState<QuizAttempt | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,12 +39,14 @@ export default function QuizComment({ quiz }: QuizCommentProps) {
   // Fetch student's latest attempt
   const fetchLatestAttempt = async () => {
     try {
+      if (!currentUser?._id) return; // Add this null check
+
       const attempts = await quizClient.findQuizAttemptById(
-        quiz.course, 
-        quiz._id, 
+        quiz.course,
+        quiz._id,
         currentUser._id
       );
-      
+
       if (attempts && attempts.length > 0) {
         // Get the most recent attempt
         setLatestAttempt(attempts[0]);
@@ -48,7 +58,6 @@ export default function QuizComment({ quiz }: QuizCommentProps) {
       setLatestAttempt(null);
     }
   };
-
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);

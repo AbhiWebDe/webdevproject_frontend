@@ -2,7 +2,7 @@
 // Student Quiz Taking Interface - creates attempt on submission
 
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSelector } from "react-redux";
@@ -15,11 +15,21 @@ interface UserAnswers {
   [key: string]: string | number | boolean;
 }
 
+// Define the Redux state type
+interface RootState {
+  accountReducer: {
+    currentUser: {
+      role: string;
+      [key: string]: unknown;
+    } | null;
+  };
+}
+
 export default function QuizAttemptComponent() {
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
-  const { cid, qid, attemptId } = useParams();
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
+  const { cid, qid } = useParams(); // Removed attemptId as it's unused
   const router = useRouter();
-  
+
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [userAnswers, setUserAnswers] = useState<UserAnswers>({});
@@ -29,20 +39,55 @@ export default function QuizAttemptComponent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
-  
+
   // Redirect non-students
   useEffect(() => {
     if (currentUser?.role !== "STUDENT") {
       router.push(`/Courses/${cid}/Quizzes/${qid}/details`);
     }
   }, [currentUser, cid, qid, router]);
-  
+
+  // Define handleSubmitQuiz with useCallback to avoid dependency issues
+  // Define handleSubmitQuiz with useCallback to avoid dependency issues
+  const handleSubmitQuiz = useCallback(async () => {
+    if (!cid || !qid) return;
+
+    try {
+      // Format answers for backend - convert numbers to strings
+      const formattedAnswers = questions.map((question) => {
+        const answer = userAnswers[question._id];
+
+        // Convert multiple-choice index (number) to string
+        const formattedAnswer = typeof answer === 'number' ? String(answer) : answer;
+
+        return {
+          questionId: question._id,
+          answer: formattedAnswer as string | boolean | string[]
+        };
+      });
+
+      // Submit to backend - it will auto-grade and create the attempt
+      const attemptResult = await quizClient.createAttempt(
+        cid as string,
+        qid as string,
+        formattedAnswers
+      );
+
+      setResult(attemptResult);
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Error submitting quiz:", err);
+      const errorMessage = err instanceof Error ? err.message : "An error occurred while submitting the quiz.";
+      setError(errorMessage);
+    }
+  }, [cid, qid, questions, userAnswers]);
+
   // Timer logic
   useEffect(() => {
     if (quiz?.timeLimit && quiz.timeLimit > 0 && !submitted) {
       const timerMinutes = quiz.timeLimit;
       setTimeLeft(timerMinutes * 60);
-      
+
       const timer = setInterval(() => {
         setTimeLeft((prevTime) => {
           if (prevTime === null || prevTime <= 0) {
@@ -55,43 +100,43 @@ export default function QuizAttemptComponent() {
           return prevTime - 1;
         });
       }, 1000);
-      
+
       return () => clearInterval(timer);
     }
-  }, [quiz, submitted]);
-  
+  }, [quiz, submitted, handleSubmitQuiz]);
+
   const formatTime = (seconds: number | null) => {
     if (seconds === null) return "--:--";
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
-  
+
   // Fetch quiz and questions
   useEffect(() => {
     const fetchQuizData = async () => {
       try {
         setLoading(true);
         setError(null);
-        
+
         if (!cid || !qid) {
           setError("Missing course or quiz ID");
           setLoading(false);
           return;
         }
-        
+
         const quizDetails = await quizClient.findQuizById(cid as string, qid as string);
         setQuiz(quizDetails);
-        
+
         if (!quizDetails.published) {
           setError("This quiz is not available.");
           setLoading(false);
           return;
         }
-        
+
         const quizQuestions = await quizClient.getQuestionsForQuiz(cid as string, qid as string);
         setQuestions(quizQuestions);
-        
+
         // Initialize answers
         const initialAnswers: UserAnswers = {};
         quizQuestions.forEach((q: Question) => {
@@ -104,62 +149,38 @@ export default function QuizAttemptComponent() {
           }
         });
         setUserAnswers(initialAnswers);
-        
+
         setLoading(false);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Error fetching quiz data:", err);
-        setError(err.message || "An error occurred while loading the quiz.");
+        const errorMessage = err instanceof Error ? err.message : "An error occurred while loading the quiz.";
+        setError(errorMessage);
         setLoading(false);
       }
     };
-    
+
     fetchQuizData();
   }, [cid, qid]);
-  
+
   const handleAnswerChange = (questionId: string, answer: string | number | boolean) => {
     setUserAnswers((prev) => ({
       ...prev,
       [questionId]: answer,
     }));
   };
-  
+
   const goToNextQuestion = () => {
     if (currentQuestion < questions.length - 1) {
       setCurrentQuestion(currentQuestion + 1);
     }
   };
-  
+
   const goToPrevQuestion = () => {
     if (currentQuestion > 0) {
       setCurrentQuestion(currentQuestion - 1);
     }
   };
-  
-  const handleSubmitQuiz = async () => {
-    if (!cid || !qid) return;
-    
-    try {
-      // Format answers for backend
-      const formattedAnswers = questions.map((question) => ({
-        questionId: question._id,
-        answer: userAnswers[question._id]
-      }));
-      
-      // Submit to backend - it will auto-grade and create the attempt
-      const attemptResult = await quizClient.createAttempt(
-        cid as string,
-        qid as string,
-        formattedAnswers
-      );
-      
-      setResult(attemptResult);
-      setSubmitted(true);
-    } catch (err: any) {
-      console.error("Error submitting quiz:", err);
-      setError(err.message || "An error occurred while submitting the quiz.");
-    }
-  };
-  
+
   if (loading) {
     return (
       <Container className="text-center p-5">
@@ -170,7 +191,7 @@ export default function QuizAttemptComponent() {
       </Container>
     );
   }
-  
+
   if (error) {
     return (
       <Container className="mt-4">
@@ -181,7 +202,7 @@ export default function QuizAttemptComponent() {
       </Container>
     );
   }
-  
+
   if (!quiz) {
     return (
       <Container className="mt-4">
@@ -192,7 +213,7 @@ export default function QuizAttemptComponent() {
       </Container>
     );
   }
-  
+
   // After submission - show results
   if (submitted && result) {
     return (
@@ -204,37 +225,37 @@ export default function QuizAttemptComponent() {
             </Button>
           </Link>
         </div>
-        
+
         <Card>
           <Card.Header className="bg-light">
             <h3>{quiz.title} - Results</h3>
             <div className="text-muted">Attempt #{result.attemptNumber}</div>
           </Card.Header>
-          
+
           <Card.Body>
             <Alert variant={result.score >= (result.totalPoints * 0.7) ? "success" : "danger"}>
               <h4>
-                Your Score: {result.score}/{result.totalPoints} 
+                Your Score: {result.score}/{result.totalPoints}
                 ({Math.round((result.score / result.totalPoints) * 100)}%)
               </h4>
             </Alert>
-            
+
             {quiz.showCorrectAnswers && quiz.showCorrectAnswers !== "Never" ? (
               <>
                 <h5 className="mt-4">Question Results:</h5>
                 {questions.map((question, index) => {
                   const answerData = result.answers.find(a => a.questionId === question._id);
-                  
+
                   if (!answerData) {
                     return null;
                   }
-                  
+
                   const isCorrect = answerData.isCorrect;
-                  
+
                   return (
                     <Card key={question._id} className="mb-2">
                       <Card.Header className={isCorrect ? "bg-success text-white" : "bg-danger text-white"}>
-                        Question {index + 1}: {isCorrect ? "Correct ✓" : "Incorrect ✗"} 
+                        Question {index + 1}: {isCorrect ? "Correct ✓" : "Incorrect ✗"}
                         ({answerData.pointsEarned}/{question.points} pts)
                       </Card.Header>
                       <Card.Body>
@@ -252,7 +273,7 @@ export default function QuizAttemptComponent() {
                 Correct answers are not shown for this quiz.
               </Alert>
             )}
-            
+
             <Link href={`/Courses/${cid}/Quizzes`}>
               <Button variant="secondary" className="mt-3">Back to Quizzes</Button>
             </Link>
@@ -261,11 +282,11 @@ export default function QuizAttemptComponent() {
       </Container>
     );
   }
-  
+
   // One question at a time mode
   if (quiz.oneQuestionAtATime) {
     const currentQ = questions[currentQuestion];
-    
+
     if (!currentQ) {
       return (
         <Container className="mt-4">
@@ -276,7 +297,7 @@ export default function QuizAttemptComponent() {
         </Container>
       );
     }
-    
+
     return (
       <Container className="mt-4">
         <div className="mb-3">
@@ -286,7 +307,7 @@ export default function QuizAttemptComponent() {
             </Button>
           </Link>
         </div>
-        
+
         <Card>
           <Card.Header className="bg-light d-flex justify-content-between align-items-center">
             <div>
@@ -300,26 +321,26 @@ export default function QuizAttemptComponent() {
               </div>
             )}
           </Card.Header>
-          
+
           <Card.Body>
             <div className="mb-3">
-              <ProgressBar 
-                now={((currentQuestion + 1) / questions.length) * 100} 
-                label={`${currentQuestion + 1}/${questions.length}`} 
+              <ProgressBar
+                now={((currentQuestion + 1) / questions.length) * 100}
+                label={`${currentQuestion + 1}/${questions.length}`}
                 variant="primary"
               />
             </div>
-            
+
             <Card className="mb-4">
               <Card.Header>
                 Question {currentQuestion + 1} <span className="float-end">{currentQ.points} pt</span>
               </Card.Header>
               <Card.Body>
                 <p><strong>{currentQ.question}</strong></p>
-                
+
                 {currentQ.type === "true-false" && (
                   <Form>
-                    <Form.Check 
+                    <Form.Check
                       type="radio"
                       id="true-answer"
                       label="True"
@@ -328,7 +349,7 @@ export default function QuizAttemptComponent() {
                       onChange={() => handleAnswerChange(currentQ._id, true)}
                       className="mb-2"
                     />
-                    <Form.Check 
+                    <Form.Check
                       type="radio"
                       id="false-answer"
                       label="False"
@@ -338,11 +359,11 @@ export default function QuizAttemptComponent() {
                     />
                   </Form>
                 )}
-                
+
                 {currentQ.type === "multiple-choice" && (
                   <Form>
                     {(currentQ as MultipleChoiceQuestion).choices.map((choice, choiceIndex) => (
-                      <Form.Check 
+                      <Form.Check
                         key={choiceIndex}
                         type="radio"
                         id={`choice-${choiceIndex}`}
@@ -355,7 +376,7 @@ export default function QuizAttemptComponent() {
                     ))}
                   </Form>
                 )}
-                
+
                 {currentQ.type === "fill-in-blank" && (
                   <Form.Control
                     type="text"
@@ -366,26 +387,26 @@ export default function QuizAttemptComponent() {
                 )}
               </Card.Body>
             </Card>
-            
+
             <div className="d-flex justify-content-between">
-              <Button 
-                variant="outline-secondary" 
+              <Button
+                variant="outline-secondary"
                 onClick={goToPrevQuestion}
                 disabled={currentQuestion === 0}
               >
                 Previous
               </Button>
-              
+
               {currentQuestion < questions.length - 1 ? (
-                <Button 
-                  variant="outline-primary" 
+                <Button
+                  variant="outline-primary"
                   onClick={goToNextQuestion}
                 >
                   Next
                 </Button>
               ) : (
-                <Button 
-                  variant="danger" 
+                <Button
+                  variant="danger"
                   onClick={handleSubmitQuiz}
                 >
                   Submit Quiz
@@ -397,7 +418,7 @@ export default function QuizAttemptComponent() {
       </Container>
     );
   }
-  
+
   // All questions at once mode
   return (
     <Container className="mt-4">
@@ -408,7 +429,7 @@ export default function QuizAttemptComponent() {
           </Button>
         </Link>
       </div>
-      
+
       <Card>
         <Card.Header className="bg-light">
           <h3>{quiz.title}</h3>
@@ -418,7 +439,7 @@ export default function QuizAttemptComponent() {
             </div>
           )}
         </Card.Header>
-        
+
         <Card.Body>
           {questions.map((question, index) => (
             <Card key={question._id} className="mb-3">
@@ -427,10 +448,10 @@ export default function QuizAttemptComponent() {
               </Card.Header>
               <Card.Body>
                 <p><strong>{question.question}</strong></p>
-                
+
                 {question.type === "true-false" && (
                   <Form>
-                    <Form.Check 
+                    <Form.Check
                       type="radio"
                       id={`q${index}-true`}
                       label="True"
@@ -439,7 +460,7 @@ export default function QuizAttemptComponent() {
                       onChange={() => handleAnswerChange(question._id, true)}
                       className="mb-2"
                     />
-                    <Form.Check 
+                    <Form.Check
                       type="radio"
                       id={`q${index}-false`}
                       label="False"
@@ -449,11 +470,11 @@ export default function QuizAttemptComponent() {
                     />
                   </Form>
                 )}
-                
+
                 {question.type === "multiple-choice" && (
                   <Form>
                     {(question as MultipleChoiceQuestion).choices.map((choice, choiceIndex) => (
-                      <Form.Check 
+                      <Form.Check
                         key={choiceIndex}
                         type="radio"
                         id={`q${index}-choice-${choiceIndex}`}
@@ -466,7 +487,7 @@ export default function QuizAttemptComponent() {
                     ))}
                   </Form>
                 )}
-                
+
                 {question.type === "fill-in-blank" && (
                   <Form.Control
                     type="text"
@@ -478,10 +499,10 @@ export default function QuizAttemptComponent() {
               </Card.Body>
             </Card>
           ))}
-          
+
           <div className="d-flex justify-content-end mt-4">
-            <Button 
-              variant="danger" 
+            <Button
+              variant="danger"
               size="lg"
               onClick={handleSubmitQuiz}
             >

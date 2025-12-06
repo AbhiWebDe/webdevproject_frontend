@@ -16,7 +16,15 @@ import { v4 as uuidv4 } from "uuid";
 import type { Quiz } from "./types";
 
 export default function Quizzes() {
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
+  interface RootState {
+    accountReducer: {
+      currentUser: {
+        role: string;
+        [key: string]: unknown;
+      } | null;
+    };
+  }
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
   const { cid } = useParams();
   const [quizList, setQuizzes] = useState<Quiz[]>([]);
   const router = useRouter();

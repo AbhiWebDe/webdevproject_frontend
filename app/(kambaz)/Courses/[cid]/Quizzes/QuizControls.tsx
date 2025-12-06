@@ -15,7 +15,14 @@ interface QuizControlsProps {
   quizList: Quiz[];
   setQuizzes: (quizzes: Quiz[]) => void;
 }
-
+interface RootState {
+  accountReducer: {
+    currentUser: {
+      role: string;
+      [key: string]: unknown;
+    } | null;
+  };
+}
 export default function QuizControlButtons({ 
   quiz, 
   quizList, 
@@ -23,7 +30,7 @@ export default function QuizControlButtons({
 }: QuizControlsProps) {
   const { cid } = useParams();
   const router = useRouter();
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
   const [isPublished, setIsPublished] = useState(quiz.published);
 
   const handlePublish = async () => {

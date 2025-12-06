@@ -15,9 +15,17 @@ import { FaTrash } from "react-icons/fa6";
 import type { Question, Quiz } from "../types";
 
 export default function QuizQuestionsEditor() {
+  interface RootState {
+    accountReducer: {
+      currentUser: {
+        role: string;
+        [key: string]: unknown;
+      } | null;
+    };
+  }
   const { cid, qid } = useParams();
   const router = useRouter();
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
   const [saveStatus, setSaveStatus] = useState<{ type: string; message: string } | null>(null);
   const [newQuestionType, setNewQuestionType] = useState<string>("multiple-choice");
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -251,7 +259,7 @@ export default function QuizQuestionsEditor() {
 
             {questions.length === 0 ? (
               <Alert variant="info">
-                No questions yet. Click "+ New Question" to add one.
+                No questions yet. Click &quot;+ New Question&quot; to add one.
               </Alert>
             ) : (
               <div className="wd-questions-list">

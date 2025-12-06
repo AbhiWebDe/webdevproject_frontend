@@ -12,13 +12,22 @@ import { FaArrowLeft } from "react-icons/fa";
 import type { Quiz, Question, QuizAttempt, MultipleChoiceQuestion, FillInBlankQuestion } from "../types";
 
 export default function QuizResults() {
+  interface RootState {
+    accountReducer: {
+      currentUser: {
+        _id: string;
+        role: string;
+        [key: string]: unknown;
+      };
+    };
+  }
   const { cid, qid, attemptId } = useParams();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
   
   useEffect(() => {
     const fetchData = async () => {
@@ -50,9 +59,9 @@ export default function QuizResults() {
         }
         
         setLoading(false);
-      } catch (error: any) {
+      } catch (error) {
         console.error("Error loading results:", error);
-        setError(error.message || "Failed to load quiz results");
+        setError(error instanceof Error ? error.message : "Failed to load quiz results");
         setLoading(false);
       }
     };

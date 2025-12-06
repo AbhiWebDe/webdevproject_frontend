@@ -38,8 +38,8 @@ export const findQuizById = async (courseId: string, quizId: string): Promise<Qu
  * Create a new quiz (Faculty only)
  */
 export const createQuiz = async (
-  courseId: string, 
-  quizId: string, 
+  courseId: string,
+  quizId: string,
   quizData: Partial<Quiz>
 ): Promise<Quiz> => {
   const response = await axiosWithCredentials.post(
@@ -56,7 +56,7 @@ export const updateQuiz = async (
   courseId: string,
   quizId: string,
   quizData: Partial<Quiz>
-): Promise<any> => {
+): Promise<Quiz> => {
   const response = await axiosWithCredentials.put(
     `${API_BASE}/courses/${courseId}/quizzes/${quizId}`,
     quizData
@@ -67,7 +67,7 @@ export const updateQuiz = async (
 /**
  * Delete a quiz (Faculty only)
  */
-export const deleteQuiz = async (courseId: string, quizId: string): Promise<any> => {
+export const deleteQuiz = async (courseId: string, quizId: string): Promise<{ message: string }> => {
   const response = await axiosWithCredentials.delete(
     `${API_BASE}/courses/${courseId}/quizzes/${quizId}`
   );
@@ -138,7 +138,7 @@ export const updateQuestion = async (
   quizId: string,
   questionId: string,
   questionData: Partial<Question>
-): Promise<any> => {
+): Promise<Question> => {
   const response = await axiosWithCredentials.put(
     `${API_BASE}/courses/${courseId}/quizzes/${quizId}/questions/${questionId}`,
     questionData
@@ -153,7 +153,7 @@ export const deleteQuestion = async (
   courseId: string,
   quizId: string,
   questionId: string
-): Promise<any> => {
+): Promise<{ message: string }> => {
   const response = await axiosWithCredentials.delete(
     `${API_BASE}/courses/${courseId}/quizzes/${quizId}/questions/${questionId}`
   );
@@ -169,7 +169,7 @@ export const deleteQuestion = async (
 export const createAttempt = async (
   courseId: string,
   quizId: string,
-  answers: { questionId: string; answer: any }[]
+  answers: { questionId: string; answer: string | string[] | boolean }[]
 ): Promise<QuizAttempt> => {
   const response = await axiosWithCredentials.post(
     `${API_BASE}/courses/${courseId}/quizzes/${quizId}/attempts`,
@@ -214,7 +214,7 @@ export const updateAttempt = async (
   quizId: string,
   attemptId: string,
   attemptData: Partial<QuizAttempt>
-): Promise<any> => {
+): Promise<QuizAttempt> => {
   const response = await axiosWithCredentials.put(
     `${API_BASE}/courses/${courseId}/quizzes/${quizId}/attempts/${attemptId}`,
     attemptData

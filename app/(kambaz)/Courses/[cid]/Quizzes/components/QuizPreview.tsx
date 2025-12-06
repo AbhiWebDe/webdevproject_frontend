@@ -15,8 +15,17 @@ interface UserAnswers {
   [key: string]: string | number | boolean;
 }
 
+interface RootState {
+  accountReducer: {
+    currentUser: {
+      role: string;
+      [key: string]: unknown;
+    } | null;
+  };
+}
+
 export default function QuizPreview() {
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
   const { cid, qid } = useParams();
   const router = useRouter();
   

@@ -9,13 +9,23 @@ import Link from "next/link";
 import { useSelector } from "react-redux";
 import { Button, Form, Nav, Tab, Row, Col } from "react-bootstrap";
 import * as quizClient from "../client";
-import type { Quiz } from "../types";
+import type { Quiz, Question } from "../types";
+
+// Define the Redux state type
+interface RootState {
+  accountReducer: {
+    currentUser: {
+      role: string;
+      [key: string]: unknown;
+    } | null;
+  };
+}
 
 export default function QuizDetailsEditor() {
   const { cid, qid } = useParams();
   const router = useRouter();
-  const { currentUser } = useSelector((state: any) => state.accountReducer);
-  
+  const { currentUser } = useSelector((state: RootState) => state.accountReducer);
+
   const [quiz, setQuiz] = useState<Partial<Quiz>>({
     _id: "",
     title: "New Quiz",
@@ -36,14 +46,14 @@ export default function QuizDetailsEditor() {
     points: 0
   });
 
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
 
   const getQuiz = async () => {
     if (qid && cid) {
       try {
         const fetchedQuiz = await quizClient.findQuizById(cid as string, qid as string);
         const fetchedQuizQuestions = await quizClient.getQuestionsForQuiz(cid as string, qid as string);
-        
+
         setQuiz(fetchedQuiz);
         setQuestions(fetchedQuizQuestions);
       } catch (error) {
@@ -59,7 +69,7 @@ export default function QuizDetailsEditor() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
-    
+
     setQuiz({
       ...quiz,
       [name]: type === "checkbox" ? checked : value
@@ -79,7 +89,7 @@ export default function QuizDetailsEditor() {
       if (!cid || !qid) {
         throw new Error("Course ID or Quiz ID is missing");
       }
-      
+
       await quizClient.updateQuiz(cid as string, qid as string, quiz);
       router.push(`/Courses/${cid}/Quizzes/${qid}/details`);
     } catch (error) {
@@ -194,7 +204,7 @@ export default function QuizDetailsEditor() {
 
               <div className="border rounded p-3 mb-3">
                 <h5>Options</h5>
-                
+
                 <Form.Group className="mb-2">
                   <Form.Check
                     type="checkbox"
@@ -249,7 +259,7 @@ export default function QuizDetailsEditor() {
                     <Form.Label>How Many Attempts:</Form.Label>
                     <Form.Control
                       type="number"
-                      name="howManyAttempts" 
+                      name="howManyAttempts"
                       value={quiz.howManyAttempts || 1}
                       onChange={handleNumberChange}
                       min="1"
